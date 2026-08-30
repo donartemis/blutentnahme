@@ -1,0 +1,1288 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Blutentnahmen</title>
+<meta name="description" content="Dokumentation von Blutentnahmen und Haftprüfungen im Polizeiauftrag inkl. Honorar und Zahlungsstatus.">
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Blutentnahmen">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+  :root{
+    --bg:#f4f5f7; --surface:#ffffff; --surface-2:#eef0f4; --line:#dfe3ea;
+    --text:#141a22; --muted:#5d6875; --faint:#8a95a3;
+    --accent:#8f1d2c; --accent-soft:#fdeaec;
+    --open:#a8600a; --open-bg:#fdf1de;
+    --paid:#1d6b45; --paid-bg:#e3f4ea;
+    --hp:#3b4fa0; --hp-bg:#e8ecfa;
+    --danger:#a51f1f;
+    --radius:14px;
+    --shadow:0 1px 2px rgba(16,24,40,.06), 0 8px 24px rgba(16,24,40,.06);
+    color-scheme:light dark;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0e1218; --surface:#171d26; --surface-2:#1f2732; --line:#2b3542;
+      --text:#e9edf3; --muted:#a0abba; --faint:#798492;
+      --accent:#e4899a; --accent-soft:#2d1a20;
+      --open:#e9b464; --open-bg:#2f2519;
+      --paid:#79d2a4; --paid-bg:#152a20;
+      --hp:#9fb0ee; --hp-bg:#1b2138;
+      --danger:#f28b8b;
+      --shadow:0 1px 2px rgba(0,0,0,.4), 0 8px 24px rgba(0,0,0,.35);
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  [hidden]{display:none !important}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--text);
+    font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+    padding-bottom:calc(96px + env(safe-area-inset-bottom));
+    overscroll-behavior-y:none;
+  }
+  button,input,select,textarea{font:inherit;color:inherit}
+  button{cursor:pointer;border:0;background:none}
+
+  /* ---------- Kopfbereich ---------- */
+  header{
+    position:sticky; top:0; z-index:30;
+    background:var(--surface); border-bottom:1px solid var(--line);
+    padding:calc(10px + env(safe-area-inset-top)) 16px 10px;
+    display:flex; align-items:center; gap:10px;
+  }
+  header h1{font-size:17px;font-weight:650;margin:0;letter-spacing:-.01em;flex:1}
+  .icon-btn{
+    width:38px;height:38px;border-radius:10px;display:grid;place-items:center;
+    background:var(--surface-2); color:var(--muted);
+  }
+  .icon-btn:active{background:var(--line)}
+  .icon-btn svg{width:19px;height:19px;display:block}
+
+  main{padding:14px 16px 0;max-width:640px;margin:0 auto}
+
+  /* ---------- Hinweisleiste ---------- */
+  .notice{
+    display:flex;align-items:center;gap:10px;margin-bottom:12px;
+    background:var(--accent-soft);border:1px solid var(--accent);border-radius:12px;
+    padding:11px 12px;font-size:13px;color:var(--accent);
+  }
+  .notice span{flex:1;line-height:1.35}
+  .notice button{font-weight:700;color:var(--accent);white-space:nowrap;text-decoration:underline}
+
+  /* ---------- Kennzahlen ---------- */
+  .tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+  .tile{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:12px 13px;box-shadow:var(--shadow);
+  }
+  .tile .label{font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);font-weight:600}
+  .tile .value{font-size:22px;font-weight:660;margin-top:3px;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .tile .sub{font-size:12px;color:var(--muted);margin-top:1px}
+  .tile.open .value{color:var(--open)}
+  .tile.paid .value{color:var(--paid)}
+
+  /* ---------- Filter ---------- */
+  .controls{display:flex;flex-direction:column;gap:9px;margin-bottom:12px}
+  .search{position:relative}
+  .search input{
+    width:100%;padding:10px 12px 10px 34px;border-radius:11px;
+    border:1px solid var(--line);background:var(--surface);
+  }
+  .search svg{position:absolute;left:11px;top:50%;transform:translateY(-50%);width:15px;height:15px;color:var(--faint)}
+  .chips{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+  .chip{
+    padding:6px 13px;border-radius:999px;font-size:13.5px;font-weight:550;
+    background:var(--surface);border:1px solid var(--line);color:var(--muted);
+  }
+  .chip[aria-pressed="true"]{background:var(--text);border-color:var(--text);color:var(--bg)}
+  select.year{
+    margin-left:auto;padding:6px 8px;border-radius:999px;border:1px solid var(--line);
+    background:var(--surface);color:var(--muted);font-size:13.5px;
+  }
+
+  /* ---------- Liste ---------- */
+  .month{
+    font-size:12px;font-weight:650;color:var(--faint);text-transform:uppercase;letter-spacing:.05em;
+    margin:16px 2px 7px;display:flex;justify-content:space-between;
+  }
+  .month span{font-variant-numeric:tabular-nums;font-weight:600}
+  .item{
+    background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);
+    padding:12px 13px;margin-bottom:9px;box-shadow:var(--shadow);
+    display:flex;gap:12px;align-items:flex-start;width:100%;text-align:left;
+  }
+  .item:active{background:var(--surface-2)}
+  .item.is-open{border-left:3px solid var(--open)}
+  .item.is-paid{border-left:3px solid var(--paid)}
+  .item .main{flex:1;min-width:0}
+  .item .date{font-weight:620;font-variant-numeric:tabular-nums;letter-spacing:-.01em;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+  .item .sub{font-size:13px;color:var(--muted);margin-top:3px;display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .item .note{font-size:12.5px;color:var(--faint);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .item .right{text-align:right;flex-shrink:0}
+  .item .amount{font-weight:650;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
+  .tag{
+    display:inline-block;padding:1px 7px;border-radius:6px;
+    font-size:11px;font-weight:650;letter-spacing:.01em;white-space:nowrap;
+  }
+  .tag.hp{background:var(--hp-bg);color:var(--hp)}
+  .tag.be{background:var(--surface-2);color:var(--muted)}
+  .tag.scr{background:var(--surface-2);color:var(--muted);font-weight:550}
+  .tag.stufe{background:transparent;border:1px solid var(--line);color:var(--faint);font-weight:600;font-variant-numeric:tabular-nums}
+  .tag.stufe.we{border-color:var(--open);color:var(--open)}
+  .initials{font-weight:600;color:var(--text);font-size:13px}
+  .badge{
+    display:inline-block;margin-top:5px;padding:2px 8px;border-radius:999px;
+    font-size:11.5px;font-weight:600;white-space:nowrap;
+  }
+  .badge.open{background:var(--open-bg);color:var(--open)}
+  .badge.paid{background:var(--paid-bg);color:var(--paid)}
+  .badge.late{background:var(--accent-soft);color:var(--accent)}
+  .row-actions{display:flex;gap:8px;margin:-4px 0 12px;padding-left:2px}
+  .mini{
+    font-size:12.5px;font-weight:600;padding:5px 11px;border-radius:999px;
+    background:var(--paid-bg);color:var(--paid);
+  }
+  .empty{text-align:center;color:var(--muted);padding:52px 20px}
+  .empty strong{display:block;color:var(--text);margin-bottom:5px;font-size:16px}
+
+  /* ---------- Aktionsknopf ---------- */
+  .fab{
+    position:fixed;right:18px;bottom:calc(18px + env(safe-area-inset-bottom));z-index:40;
+    height:54px;padding:0 22px;border-radius:999px;background:var(--accent);color:#fff;
+    font-weight:640;font-size:15.5px;display:flex;align-items:center;gap:8px;
+    box-shadow:0 6px 20px rgba(143,29,44,.35);
+  }
+  @media (prefers-color-scheme: dark){ .fab{color:#20090d} }
+  .fab:active{transform:translateY(1px)}
+  .fab svg{width:19px;height:19px}
+
+  /* ---------- Overlay / Sheet ---------- */
+  .backdrop{
+    position:fixed;inset:0;background:rgba(8,12,18,.5);z-index:50;
+    display:none;align-items:flex-end;justify-content:center;
+  }
+  .backdrop.show{display:flex}
+  .sheet{
+    background:var(--surface);width:100%;max-width:640px;
+    border-radius:20px 20px 0 0;max-height:92vh;overflow-y:auto;
+    padding:8px 16px calc(20px + env(safe-area-inset-bottom));
+    animation:up .22s ease-out;
+  }
+  @keyframes up{from{transform:translateY(24px);opacity:.4}to{transform:none;opacity:1}}
+  .grabber{width:38px;height:4px;border-radius:2px;background:var(--line);margin:6px auto 12px}
+  .sheet h2{font-size:17px;margin:0 0 14px;font-weight:650}
+  .sheet h3{
+    font-size:12px;margin:20px 0 9px;font-weight:700;color:var(--faint);
+    text-transform:uppercase;letter-spacing:.05em;
+  }
+  .field{margin-bottom:13px}
+  .field label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+  .field input,.field select,.field textarea{
+    width:100%;padding:11px 12px;border-radius:11px;border:1px solid var(--line);
+    background:var(--surface-2);
+  }
+  .field textarea{resize:vertical;min-height:64px}
+  .hint{font-size:11.5px;color:var(--faint);margin-top:5px;line-height:1.4}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+
+  /* Segmentierte Auswahl */
+  .seg{
+    display:grid;grid-template-columns:1fr 1fr;gap:5px;padding:4px;
+    background:var(--surface-2);border:1px solid var(--line);border-radius:13px;
+  }
+  .seg.three{grid-template-columns:1fr 1fr 1fr}
+  .seg button{padding:11px 4px;border-radius:9px;font-size:13.5px;font-weight:600;color:var(--muted);line-height:1.25}
+  .seg button small{display:block;font-size:10.5px;font-weight:500;opacity:.75}
+  .seg.three button{font-size:13px;font-variant-numeric:tabular-nums}
+  .seg button[aria-pressed="true"]{background:var(--surface);color:var(--text);box-shadow:var(--shadow)}
+
+  .toggle{
+    display:flex;align-items:center;gap:10px;padding:12px 12px;border-radius:12px;
+    background:var(--surface-2);border:1px solid var(--line);
+  }
+  .toggle input{width:20px;height:20px;accent-color:var(--accent);flex-shrink:0;margin:0}
+  .toggle label{font-weight:600;font-size:14px;margin:0}
+  .toggle.paid input{accent-color:var(--paid)}
+  .toggle.slim{padding:10px 12px}
+  .toggle.slim label{font-size:13.5px;font-weight:550}
+
+  .rate-preview{
+    display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+    padding:10px 12px;border-radius:11px;background:var(--surface-2);
+    border:1px dashed var(--line);
+    font-size:12.5px;color:var(--muted);margin-top:8px;
+  }
+  .rate-preview b{font-size:15px;font-variant-numeric:tabular-nums;color:var(--text)}
+
+  .actions{display:flex;gap:9px;margin-top:18px}
+  .btn{flex:1;padding:13px;border-radius:12px;font-weight:640;text-align:center}
+  .btn.primary{background:var(--accent);color:#fff}
+  @media (prefers-color-scheme: dark){ .btn.primary{color:#20090d} }
+  .btn.ghost{background:var(--surface-2);color:var(--text);border:1px solid var(--line)}
+  .btn.danger{background:transparent;color:var(--danger);flex:0 0 auto;padding:13px 16px}
+  .menu-item{
+    display:flex;align-items:center;gap:12px;width:100%;text-align:left;
+    padding:14px 4px;border-bottom:1px solid var(--line);font-weight:550;
+  }
+  .menu-item:last-of-type{border-bottom:0}
+  .menu-item small{display:block;font-weight:400;color:var(--muted);font-size:12.5px;margin-top:1px}
+  .menu-item svg{width:19px;height:19px;color:var(--muted);flex-shrink:0}
+
+  /* Tariftabelle */
+  table.rates{width:100%;border-collapse:separate;border-spacing:5px}
+  table.rates th{font-size:11px;color:var(--faint);font-weight:700;text-transform:uppercase;letter-spacing:.03em;padding:0}
+  table.rates th.rowh{
+    text-align:left;font-size:13px;color:var(--muted);text-transform:none;
+    letter-spacing:0;white-space:nowrap;font-weight:600;font-variant-numeric:tabular-nums;width:1%;
+  }
+  table.rates input{
+    width:100%;padding:9px 8px;border-radius:10px;border:1px solid var(--line);
+    background:var(--surface-2);text-align:right;font-variant-numeric:tabular-nums;
+  }
+  table.years{width:100%;border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
+  table.years th,table.years td{padding:7px 3px;text-align:right;border-bottom:1px solid var(--line)}
+  table.years th:first-child,table.years td:first-child{text-align:left}
+  table.years th{font-size:11px;text-transform:uppercase;letter-spacing:.03em;color:var(--faint);font-weight:650}
+  table.years td.open{color:var(--open);font-weight:600}
+  table.years tr.total td{font-weight:660;border-bottom:0}
+  .json-box{
+    width:100%;min-height:120px;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+    font-size:11.5px;padding:10px;border-radius:11px;border:1px solid var(--line);
+    background:var(--surface-2);white-space:pre;overflow:auto;
+  }
+
+  /* ---------- Toast ---------- */
+  .toast{
+    position:fixed;left:50%;transform:translateX(-50%) translateY(20px);
+    bottom:calc(90px + env(safe-area-inset-bottom));z-index:70;
+    background:var(--text);color:var(--bg);padding:11px 16px;border-radius:12px;
+    font-size:13.5px;font-weight:550;display:flex;align-items:center;gap:14px;
+    opacity:0;pointer-events:none;transition:opacity .2s,transform .2s;max-width:92vw;
+  }
+  .toast.show{opacity:1;transform:translateX(-50%);pointer-events:auto}
+  .toast button{color:var(--accent);font-weight:660;background:none}
+  @media (prefers-color-scheme: dark){ .toast button{color:#e4899a} }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Blutentnahmen</h1>
+  <button class="icon-btn" id="btnMenu" aria-label="Menü">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+      <path d="M4 7h16M4 12h16M4 17h16"/></svg>
+  </button>
+</header>
+
+<main>
+  <div class="notice" id="setupNotice" hidden>
+    <span>Die hinterlegten Beträge sind nur Platzhalter. Bitte einmal auf Deine Sätze setzen.</span>
+    <button id="noticeGo">Einstellen</button>
+  </div>
+
+  <div class="tiles">
+    <div class="tile open">
+      <div class="label">Offen</div>
+      <div class="value" id="tOpenSum">–</div>
+      <div class="sub" id="tOpenCount">–</div>
+    </div>
+    <div class="tile paid">
+      <div class="label" id="tPaidLabel">Bezahlt</div>
+      <div class="value" id="tPaidSum">–</div>
+      <div class="sub" id="tPaidCount">–</div>
+    </div>
+  </div>
+
+  <div class="controls">
+    <div class="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+        <circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+      <input type="search" id="search" placeholder="Initialen, Art, Notiz …" autocomplete="off">
+    </div>
+    <div class="chips">
+      <button class="chip" data-filter="alle" aria-pressed="true">Alle</button>
+      <button class="chip" data-filter="offen" aria-pressed="false">Offen</button>
+      <button class="chip" data-filter="bezahlt" aria-pressed="false">Bezahlt</button>
+      <select class="year" id="yearSel" aria-label="Jahr"><option value="alle">Alle Jahre</option></select>
+    </div>
+  </div>
+
+  <div id="list"></div>
+</main>
+
+<button class="fab" id="btnAdd">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round">
+    <path d="M12 5v14M5 12h14"/></svg>
+  Neuer Einsatz
+</button>
+
+<!-- Erfassungsformular -->
+<div class="backdrop" id="sheetEntry">
+  <div class="sheet">
+    <div class="grabber"></div>
+    <h2 id="entryTitle">Neuer Einsatz</h2>
+    <form id="entryForm">
+      <input type="hidden" id="fId">
+      <input type="hidden" id="fArt" value="blutentnahme">
+      <input type="hidden" id="fTagart" value="werktag">
+      <input type="hidden" id="fZeitfenster" value="t1">
+
+      <div class="field">
+        <label>Art des Einsatzes</label>
+        <div class="seg" id="segArt">
+          <button type="button" data-art="blutentnahme" aria-pressed="true">Blutentnahme</button>
+          <button type="button" data-art="haftpruefung" aria-pressed="false">Haftprüfung<small>inkl. Blutentnahme</small></button>
+        </div>
+      </div>
+
+      <div class="two">
+        <div class="field">
+          <label for="fDatum">Datum</label>
+          <input type="date" id="fDatum" required>
+        </div>
+        <div class="field">
+          <label for="fZeit">Uhrzeit</label>
+          <input type="time" id="fZeit">
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Tarifstufe</label>
+        <div class="seg" id="segTag">
+          <button type="button" data-tagart="werktag" aria-pressed="true">Mo – Fr</button>
+          <button type="button" data-tagart="wochenende" aria-pressed="false">Wochenende / Feiertag</button>
+        </div>
+        <div class="seg three" id="segZeit" style="margin-top:6px">
+          <button type="button" data-zeitfenster="t1" aria-pressed="true">–</button>
+          <button type="button" data-zeitfenster="t2" aria-pressed="false">–</button>
+          <button type="button" data-zeitfenster="t3" aria-pressed="false">–</button>
+        </div>
+        <div class="hint" id="stufeHint"></div>
+        <div class="rate-preview" id="ratePreview" hidden>
+          <span id="rateLabel">Hinterlegter Satz</span><b id="rateValue">–</b>
+        </div>
+      </div>
+
+      <div class="two">
+        <div class="field">
+          <label for="fInitialen">Initialen des Beschuldigten</label>
+          <input type="text" id="fInitialen" autocomplete="off" maxlength="12" placeholder="z. B. M. S." spellcheck="false">
+        </div>
+        <div class="field">
+          <label for="fBetrag">Betrag (€)</label>
+          <input type="number" id="fBetrag" step="0.01" min="0" inputmode="decimal" required>
+        </div>
+      </div>
+
+      <div class="field">
+        <label>Screening</label>
+        <div class="two">
+          <div class="toggle"><input type="checkbox" id="fAlkohol"><label for="fAlkohol">Alkohol</label></div>
+          <div class="toggle"><input type="checkbox" id="fDrogen"><label for="fDrogen">Drogen</label></div>
+        </div>
+      </div>
+
+      <div class="toggle paid" style="margin-bottom:13px">
+        <input type="checkbox" id="fBezahlt">
+        <label for="fBezahlt">Zahlung ist eingegangen</label>
+      </div>
+      <div class="field" id="paidDateWrap" hidden>
+        <label for="fBezahltAm">Zahlungseingang am</label>
+        <input type="date" id="fBezahltAm">
+      </div>
+
+      <div class="field">
+        <label for="fNotiz">Notiz</label>
+        <textarea id="fNotiz" placeholder="Besonderheiten, Beamter, Rechnungsnummer …"></textarea>
+      </div>
+
+      <div class="actions">
+        <button type="button" class="btn danger" id="btnDelete" hidden>Löschen</button>
+        <button type="button" class="btn ghost" data-close>Abbrechen</button>
+        <button type="submit" class="btn primary">Speichern</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- Menü -->
+<div class="backdrop" id="sheetMenu">
+  <div class="sheet">
+    <div class="grabber"></div>
+    <h2>Menü</h2>
+    <button class="menu-item" id="mRates">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 2v20"/><path d="M17 6.5H9.5a3 3 0 0 0 0 6h5a3 3 0 0 1 0 6H6"/></svg>
+      <span>Standardbeträge<small id="mRatesVal">–</small></span>
+    </button>
+    <button class="menu-item" id="mBackup">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0 4-4m-4 4-4-4"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+      <span>Sichern &amp; Wiederherstellen<small>JSON-Datei exportieren oder einlesen</small></span>
+    </button>
+    <button class="menu-item" id="mYears">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+      <span>Jahresübersicht<small>Summen je Jahr, z. B. für die Steuer</small></span>
+    </button>
+    <button class="menu-item" id="mCopyOpen">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>
+      <span>Offene Posten kopieren<small>Als Text für eine Nachfrage per E-Mail</small></span>
+    </button>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Schließen</button></div>
+  </div>
+</div>
+
+<!-- Standardbeträge -->
+<div class="backdrop" id="sheetRates">
+  <div class="sheet">
+    <div class="grabber"></div>
+    <h2>Standardbeträge</h2>
+    <p style="color:var(--muted);font-size:13.5px;margin:0 0 4px">
+      Der passende Satz wird beim Erfassen automatisch vorgeschlagen und lässt sich
+      im Einzelfall überschreiben. Alle Angaben in Euro.
+    </p>
+
+    <h3>Blutentnahme</h3>
+    <div class="toggle slim" style="margin-bottom:9px">
+      <input type="checkbox" id="rBePauschal"><label for="rBePauschal">Immer derselbe Betrag</label>
+    </div>
+    <div id="rBeFlatWrap" hidden><div class="field"><input type="number" id="rBeFlat" step="0.01" min="0" inputmode="decimal"></div></div>
+    <div id="rBeGridWrap"></div>
+
+    <h3>Haftprüfung</h3>
+    <div class="toggle slim" style="margin-bottom:9px">
+      <input type="checkbox" id="rHpPauschal"><label for="rHpPauschal">Immer derselbe Betrag</label>
+    </div>
+    <div id="rHpFlatWrap" hidden><div class="field"><input type="number" id="rHpFlat" step="0.01" min="0" inputmode="decimal"></div></div>
+    <div id="rHpGridWrap"></div>
+
+    <h3>Zeitgrenzen</h3>
+    <div class="two">
+      <div class="field"><label for="gTag">Tag beginnt</label><input type="time" id="gTag"></div>
+      <div class="field"><label for="gAbend">Abend beginnt</label><input type="time" id="gAbend"></div>
+    </div>
+    <div class="field"><label for="gNacht">Nacht beginnt</label><input type="time" id="gNacht"></div>
+    <div class="hint">
+      Feiertage werden für Bayern (Landkreis Dachau) automatisch erkannt, einschließlich
+      Mariä Himmelfahrt. Die Stufe lässt sich beim Erfassen jederzeit von Hand umstellen.
+    </div>
+
+    <div class="actions">
+      <button type="button" class="btn ghost" data-close>Abbrechen</button>
+      <button type="button" class="btn primary" id="rSave">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<!-- Sicherung -->
+<div class="backdrop" id="sheetBackup">
+  <div class="sheet">
+    <div class="grabber"></div>
+    <h2>Sichern &amp; Wiederherstellen</h2>
+    <p style="color:var(--muted);font-size:13.5px;margin:0 0 14px">
+      Die Daten liegen im Speicher dieses Browsers. Lege regelmäßig eine JSON-Sicherung an –
+      besonders bevor Du das Handy oder den Browser wechselst.
+    </p>
+    <div class="actions" style="margin-top:0">
+      <button class="btn primary" id="bDownload">Datei speichern</button>
+      <button class="btn ghost" id="bShare" hidden>Teilen</button>
+      <button class="btn ghost" id="bCopy">Kopieren</button>
+    </div>
+    <div class="field" style="margin-top:16px">
+      <label for="jsonBox">Sicherungsdatei einlesen</label>
+      <input type="file" id="fileInput" accept="application/json,.json" style="margin-bottom:8px">
+      <textarea class="json-box" id="jsonBox" placeholder="… oder JSON hier einfügen"></textarea>
+      <div class="hint">„Zusammenführen“ ergänzt fehlende Einträge, „Ersetzen“ verwirft die aktuellen Daten.</div>
+    </div>
+    <div class="actions" style="margin-top:8px">
+      <button class="btn ghost" id="bMerge">Zusammenführen</button>
+      <button class="btn ghost" id="bReplace">Ersetzen</button>
+    </div>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Schließen</button></div>
+  </div>
+</div>
+
+<!-- Jahresübersicht -->
+<div class="backdrop" id="sheetYears">
+  <div class="sheet">
+    <div class="grabber"></div>
+    <h2>Jahresübersicht</h2>
+    <div id="yearsBody"></div>
+    <div class="hint" style="margin-top:10px">
+      BE = Blutentnahmen, HP = Haftprüfungen. Zuordnung nach Datum des Einsatzes;
+      „Bezahlt“ zählt Einträge mit vermerktem Zahlungseingang. Beträge in Euro.
+    </div>
+    <div class="actions"><button type="button" class="btn ghost" data-close>Schließen</button></div>
+  </div>
+</div>
+
+<div class="toast" id="toast"><span id="toastMsg"></span><button id="toastAction" hidden></button></div>
+
+<script>
+(function(){
+  'use strict';
+
+  var KEY = 'blutentnahmen.v1';
+  var EUR = new Intl.NumberFormat('de-DE',{style:'currency',currency:'EUR'});
+  var NUM = new Intl.NumberFormat('de-DE',{minimumFractionDigits:2, maximumFractionDigits:2});
+  var ART = {
+    blutentnahme: { kurz:'BE', lang:'Blutentnahme' },
+    haftpruefung: { kurz:'HP', lang:'Haftprüfung' }
+  };
+  var TAGART = { werktag:'Mo – Fr', wochenende:'Wochenende / Feiertag' };
+  var TAGKURZ = { werktag:'Mo–Fr', wochenende:'Wo/Fei' };
+  var FENSTER = ['t1','t2','t3'];
+  var WOCHENTAG = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+
+  function leerRaster(v){ return { werktag:{t1:v,t2:v,t3:v}, wochenende:{t1:v,t2:v,t3:v} }; }
+
+  var db = {
+    version: 3,
+    settings: {
+      geprueft: false,
+      grenzen: { tag:'06:00', abend:'18:00', nacht:'22:00' },
+      saetze: {
+        blutentnahme: { pauschal:false, flat:30,
+          werktag:{t1:30,t2:40,t3:50}, wochenende:{t1:40,t2:50,t3:60} },
+        haftpruefung: { pauschal:true, flat:90,
+          werktag:{t1:90,t2:90,t3:90}, wochenende:{t1:90,t2:90,t3:90} }
+      }
+    },
+    eintraege: []
+  };
+
+  var filter = 'alle', yearFilter = 'alle', query = '';
+  var undoBuffer = null, toastTimer = null, autoBetrag = null;
+
+  /* ================= Speicher ================= */
+  function load(){
+    try{
+      var raw = localStorage.getItem(KEY);
+      if(raw){
+        var parsed = JSON.parse(raw);
+        if(parsed && Array.isArray(parsed.eintraege)) db = normalize(parsed);
+      }
+    }catch(e){ console.warn('Konnte Daten nicht laden:', e); }
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(db)); }
+    catch(e){ toast('Speichern fehlgeschlagen – Speicher voll oder gesperrt.'); }
+  }
+  function num(v, d){ var n = parseFloat(v); return isFinite(n) ? n : d; }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  /* Liest v1, v2 und v3 ein. */
+  function normalize(obj){
+    var s = (obj.settings && typeof obj.settings === 'object') ? obj.settings : {};
+    var g = (s.grenzen && typeof s.grenzen === 'object') ? s.grenzen : {};
+    var grenzen = {
+      tag:   /^\d{2}:\d{2}$/.test(g.tag)   ? g.tag   : '06:00',
+      abend: /^\d{2}:\d{2}$/.test(g.abend) ? g.abend : '18:00',
+      nacht: /^\d{2}:\d{2}$/.test(g.nacht) ? g.nacht : '22:00'
+    };
+
+    // Beträge: v3-Raster, sonst aus v2 (settings.betraege) bzw. v1 (standardBetrag) ableiten
+    var alteB = (s.betraege && typeof s.betraege === 'object') ? s.betraege : {};
+    function satz(art, fallback){
+      var q = (s.saetze && s.saetze[art]) ? s.saetze[art] : null;
+      if(q){
+        var out = { pauschal: !!q.pauschal, flat: num(q.flat, fallback),
+                    werktag:{}, wochenende:{} };
+        ['werktag','wochenende'].forEach(function(t){
+          FENSTER.forEach(function(f){
+            out[t][f] = num(q[t] && q[t][f], fallback);
+          });
+        });
+        return out;
+      }
+      var r = leerRaster(fallback);
+      return { pauschal:true, flat:fallback, werktag:r.werktag, wochenende:r.wochenende };
+    }
+    var beFallback = num(alteB.blutentnahme, num(s.standardBetrag, 30));
+    var hpFallback = num(alteB.haftpruefung, 60);
+
+    var settings = {
+      geprueft: !!s.geprueft,
+      grenzen: grenzen,
+      saetze: { blutentnahme: satz('blutentnahme', beFallback),
+                haftpruefung: satz('haftpruefung', hpFallback) }
+    };
+
+    var eintraege = (obj.eintraege||[]).filter(function(e){ return e && e.datum; }).map(function(e){
+      var notiz = e.notiz || '';
+      if(e.az) notiz = ('AZ ' + e.az + (notiz ? ' · ' + notiz : ''));           // v1
+      if(e.dienststelle && String(e.dienststelle).toLowerCase().indexOf('dachau') < 0){
+        notiz = (e.dienststelle + (notiz ? ' · ' + notiz : ''));                // v1
+      }
+      var datum = String(e.datum).slice(0,10);
+      var zeit  = e.zeit || '';
+      return {
+        id: e.id || uid(),
+        datum: datum,
+        zeit: zeit,
+        art: ART[e.art] ? e.art : 'blutentnahme',
+        tagart: TAGART[e.tagart] ? e.tagart : erkenneTagart(datum),
+        zeitfenster: FENSTER.indexOf(e.zeitfenster)>-1 ? e.zeitfenster : erkenneFenster(zeit, grenzen),
+        initialen: (e.initialen || '').slice(0,12),
+        alkohol: !!e.alkohol,
+        drogen: !!e.drogen,
+        betrag: num(e.betrag, 0),
+        bezahlt: !!e.bezahlt,
+        bezahltAm: e.bezahlt ? (e.bezahltAm || '') : '',
+        notiz: notiz
+      };
+    });
+
+    return { version:3, settings:settings, eintraege:eintraege };
+  }
+
+  /* ================= Datum, Zeit, Feiertage ================= */
+  function today(){
+    var d = new Date(), p = function(n){ return (n<10?'0':'')+n; };
+    return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate());
+  }
+  function fmtDate(iso){
+    if(!iso) return '';
+    var p = iso.split('-');
+    return p.length===3 ? p[2]+'.'+p[1]+'.'+p[0] : iso;
+  }
+  function monthLabel(iso){
+    var m = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+    var p = iso.split('-');
+    return m[parseInt(p[1],10)-1] + ' ' + p[0];
+  }
+  function monthsSince(iso){
+    var d = new Date(iso+'T00:00:00'), n = new Date();
+    return (n.getFullYear()-d.getFullYear())*12 + (n.getMonth()-d.getMonth());
+  }
+  function minuten(hhmm){
+    var m = /^(\d{1,2}):(\d{2})$/.exec(hhmm||'');
+    return m ? parseInt(m[1],10)*60 + parseInt(m[2],10) : null;
+  }
+  function kurzZeit(hhmm){
+    var m = /^(\d{1,2}):(\d{2})$/.exec(hhmm||'');
+    if(!m) return hhmm||'';
+    return m[2]==='00' ? String(parseInt(m[1],10)) : (m[1]+':'+m[2]);
+  }
+
+  /* Ostersonntag nach Meeus/Jones/Butcher, als UTC-Datum */
+  function ostern(year){
+    var a=year%19, b=Math.floor(year/100), c=year%100,
+        d=Math.floor(b/4), e=b%4, f=Math.floor((b+8)/25), g=Math.floor((b-f+1)/3),
+        h=(19*a+b-d-g+15)%30, i=Math.floor(c/4), k=c%4,
+        l=(32+2*e+2*i-h-k)%7, m=Math.floor((a+11*h+22*l)/451),
+        mon=Math.floor((h+l-7*m+114)/31), day=((h+l-7*m+114)%31)+1;
+    return Date.UTC(year, mon-1, day);
+  }
+  var TAG_MS = 86400000;
+  function isoVon(ms){
+    var d = new Date(ms), p = function(n){ return (n<10?'0':'')+n; };
+    return d.getUTCFullYear()+'-'+p(d.getUTCMonth()+1)+'-'+p(d.getUTCDate());
+  }
+  /* Gesetzliche Feiertage in Bayern (Landkreis Dachau, mit Mariä Himmelfahrt). */
+  function feiertag(iso){
+    var jahr = parseInt(iso.slice(0,4), 10);
+    if(!isFinite(jahr)) return '';
+    var fest = {
+      '01-01':'Neujahr', '01-06':'Heilige Drei Könige', '05-01':'Tag der Arbeit',
+      '08-15':'Mariä Himmelfahrt', '10-03':'Tag der Deutschen Einheit',
+      '11-01':'Allerheiligen', '12-25':'1. Weihnachtstag', '12-26':'2. Weihnachtstag'
+    };
+    var md = iso.slice(5);
+    if(fest[md]) return fest[md];
+    var o = ostern(jahr);
+    var beweglich = {};
+    beweglich[isoVon(o - 2*TAG_MS)]  = 'Karfreitag';
+    beweglich[isoVon(o + 1*TAG_MS)]  = 'Ostermontag';
+    beweglich[isoVon(o + 39*TAG_MS)] = 'Christi Himmelfahrt';
+    beweglich[isoVon(o + 50*TAG_MS)] = 'Pfingstmontag';
+    beweglich[isoVon(o + 60*TAG_MS)] = 'Fronleichnam';
+    return beweglich[iso] || '';
+  }
+  function erkenneTagart(iso){
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(iso||'')) return 'werktag';
+    var d = new Date(iso+'T00:00:00');
+    var wt = d.getDay();
+    if(wt===0 || wt===6) return 'wochenende';
+    return feiertag(iso) ? 'wochenende' : 'werktag';
+  }
+  function erkenneFenster(zeit, grenzen){
+    var g = grenzen || db.settings.grenzen;
+    var m = minuten(zeit);
+    if(m===null) return 't1';
+    var a = minuten(g.tag), b = minuten(g.abend), c = minuten(g.nacht);
+    if(m>=a && m<b) return 't1';
+    if(m>=b && m<c) return 't2';
+    return 't3';
+  }
+  function fensterLabel(f){
+    var g = db.settings.grenzen;
+    if(f==='t1') return kurzZeit(g.tag)+'–'+kurzZeit(g.abend);
+    if(f==='t2') return kurzZeit(g.abend)+'–'+kurzZeit(g.nacht);
+    return kurzZeit(g.nacht)+'–'+kurzZeit(g.tag);
+  }
+  function stufeLabel(e){ return TAGKURZ[e.tagart] + ' ' + fensterLabel(e.zeitfenster); }
+  function satzFuer(art, tagart, fenster){
+    var s = db.settings.saetze[art];
+    if(!s) return 0;
+    return s.pauschal ? num(s.flat,0) : num(s[tagart] && s[tagart][fenster], 0);
+  }
+
+  /* ================= Hilfen ================= */
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function fold(s){
+    return String(s).toLowerCase()
+      .replace(/ä/g,'ae').replace(/ö/g,'oe').replace(/ü/g,'ue').replace(/ß/g,'ss');
+  }
+  function screeningText(e){
+    if(e.alkohol && e.drogen) return 'Alkohol + Drogen';
+    if(e.alkohol) return 'Alkohol';
+    if(e.drogen) return 'Drogen';
+    return '';
+  }
+  function sum(arr){ return arr.reduce(function(a,e){ return a + e.betrag; }, 0); }
+  function $(id){ return document.getElementById(id); }
+
+  /* ================= Toast ================= */
+  function toast(msg, actionLabel, actionFn){
+    var t = $('toast'), b = $('toastAction');
+    $('toastMsg').textContent = msg;
+    if(actionLabel){ b.textContent = actionLabel; b.hidden = false; b.onclick = function(){ hideToast(); actionFn(); }; }
+    else { b.hidden = true; b.onclick = null; }
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(hideToast, actionLabel ? 6000 : 2600);
+  }
+  function hideToast(){ $('toast').classList.remove('show'); }
+
+  /* ================= Sheets ================= */
+  var SHEETS = ['sheetEntry','sheetMenu','sheetBackup','sheetYears','sheetRates'];
+  function open(id){ $(id).classList.add('show'); document.body.style.overflow='hidden'; }
+  function closeAll(){
+    SHEETS.forEach(function(id){ $(id).classList.remove('show'); });
+    document.body.style.overflow='';
+  }
+  document.addEventListener('click', function(ev){
+    if(ev.target.classList.contains('backdrop')) closeAll();
+    if(ev.target.closest('[data-close]')) closeAll();
+  });
+
+  /* ================= Auswahl ================= */
+  function visible(){
+    var q = fold(query.trim());
+    return db.eintraege.filter(function(e){
+      if(filter==='offen' && e.bezahlt) return false;
+      if(filter==='bezahlt' && !e.bezahlt) return false;
+      if(yearFilter!=='alle' && e.datum.slice(0,4)!==yearFilter) return false;
+      if(q){
+        var hay = fold(e.initialen+' '+ART[e.art].lang+' '+ART[e.art].kurz+' '+screeningText(e)
+                  +' '+stufeLabel(e)+' '+TAGART[e.tagart]+' '+e.notiz+' '+fmtDate(e.datum));
+        if(hay.indexOf(q)<0) return false;
+      }
+      return true;
+    }).sort(function(a,b){
+      return (b.datum+(b.zeit||'')).localeCompare(a.datum+(a.zeit||''));
+    });
+  }
+
+  /* ================= Darstellung ================= */
+  function render(){
+    $('setupNotice').hidden = !!db.settings.geprueft;
+
+    var scope = db.eintraege.filter(function(e){
+      return yearFilter==='alle' || e.datum.slice(0,4)===yearFilter;
+    });
+    var offen = scope.filter(function(e){ return !e.bezahlt; });
+    var bezahlt = scope.filter(function(e){ return e.bezahlt; });
+    var einsatz = function(n){ return n===1 ? '1 Einsatz' : n+' Einsätze'; };
+
+    $('tOpenSum').textContent = EUR.format(sum(offen));
+    $('tOpenCount').textContent = einsatz(offen.length);
+    $('tPaidLabel').textContent = yearFilter==='alle' ? 'Bezahlt' : 'Bezahlt '+yearFilter;
+    $('tPaidSum').textContent = EUR.format(sum(bezahlt));
+    $('tPaidCount').textContent = einsatz(bezahlt.length);
+
+    var years = {}; db.eintraege.forEach(function(e){ years[e.datum.slice(0,4)] = 1; });
+    var list = Object.keys(years).sort().reverse();
+    var sel = $('yearSel'), cur = sel.value || 'alle';
+    sel.innerHTML = '<option value="alle">Alle Jahre</option>' +
+      list.map(function(y){ return '<option value="'+y+'">'+y+'</option>'; }).join('');
+    sel.value = (cur!=='alle' && list.indexOf(cur)<0) ? 'alle' : cur;
+    yearFilter = sel.value;
+
+    var items = visible(), html = '', lastMonth = '';
+    if(!items.length){
+      html = db.eintraege.length
+        ? '<div class="empty"><strong>Nichts gefunden</strong>Für diesen Filter gibt es keine Einträge.</div>'
+        : '<div class="empty"><strong>Noch keine Einträge</strong>Tippe unten auf „Neuer Einsatz“, um den ersten zu erfassen.</div>';
+    } else {
+      items.forEach(function(e){
+        var m = e.datum.slice(0,7);
+        if(m!==lastMonth){
+          lastMonth = m;
+          var inMonth = items.filter(function(x){ return x.datum.slice(0,7)===m; });
+          html += '<div class="month"><span>'+monthLabel(e.datum)+'</span><span>'+EUR.format(sum(inMonth))+'</span></div>';
+        }
+        var months = monthsSince(e.datum);
+        var badge = e.bezahlt
+          ? '<span class="badge paid">bezahlt'+(e.bezahltAm ? ' '+fmtDate(e.bezahltAm) : '')+'</span>'
+          : '<span class="badge '+(months>=4?'late':'open')+'">offen'+(months>=1 ? ' · '+months+' Mon.' : '')+'</span>';
+
+        var sub = [];
+        if(e.initialen) sub.push('<span class="initials">'+esc(e.initialen)+'</span>');
+        var scr = screeningText(e);
+        if(scr) sub.push('<span class="tag scr">'+scr+'</span>');
+        sub.push('<span class="tag stufe'+(e.tagart==='wochenende'?' we':'')+'">'+stufeLabel(e)+'</span>');
+        if(e.zeit) sub.push('<span style="font-size:12.5px">'+e.zeit+'</span>');
+
+        html += '<button class="item '+(e.bezahlt?'is-paid':'is-open')+'" data-edit="'+e.id+'">'
+              +   '<div class="main">'
+              +     '<div class="date">'+fmtDate(e.datum)
+              +       '<span class="tag '+(e.art==='haftpruefung'?'hp':'be')+'">'+ART[e.art].lang+'</span>'
+              +     '</div>'
+              +     (sub.length ? '<div class="sub">'+sub.join('')+'</div>' : '')
+              +     (e.notiz ? '<div class="note">'+esc(e.notiz)+'</div>' : '')
+              +   '</div>'
+              +   '<div class="right"><div class="amount">'+EUR.format(e.betrag)+'</div>'+badge+'</div>'
+              + '</button>';
+        if(!e.bezahlt){
+          html += '<div class="row-actions"><button class="mini" data-pay="'+e.id+'">✓ Als bezahlt markieren</button></div>';
+        }
+      });
+    }
+    $('list').innerHTML = html;
+
+    var be = db.settings.saetze.blutentnahme, hp = db.settings.saetze.haftpruefung;
+    var spanne = function(s){
+      if(s.pauschal) return EUR.format(s.flat);
+      var alle = [s.werktag.t1,s.werktag.t2,s.werktag.t3,s.wochenende.t1,s.wochenende.t2,s.wochenende.t3];
+      var lo = Math.min.apply(null, alle), hi = Math.max.apply(null, alle);
+      return lo===hi ? EUR.format(lo) : EUR.format(lo)+'–'+EUR.format(hi);
+    };
+    $('mRatesVal').textContent = 'BE ' + spanne(be) + ' · HP ' + spanne(hp);
+  }
+
+  /* ================= Formular ================= */
+  function markSeg(container, attr, value){
+    Array.prototype.forEach.call($(container).querySelectorAll('button'), function(b){
+      b.setAttribute('aria-pressed', String(b.getAttribute(attr)===value));
+    });
+  }
+
+  function zeitLabelsSetzen(){
+    Array.prototype.forEach.call($('segZeit').querySelectorAll('button'), function(b){
+      b.textContent = fensterLabel(b.getAttribute('data-zeitfenster'));
+    });
+  }
+
+  /* Betrag mitziehen, solange er nicht von Hand geändert wurde */
+  function betragNachziehen(){
+    var neu = satzFuer($('fArt').value, $('fTagart').value, $('fZeitfenster').value);
+    var feld = $('fBetrag');
+    var cur = parseFloat(feld.value);
+    if(!isFinite(cur) || (autoBetrag !== null && cur === autoBetrag)){
+      feld.value = neu;
+      autoBetrag = neu;
+    }
+    var s = db.settings.saetze[$('fArt').value];
+    $('ratePreview').hidden = false;
+    $('rateLabel').textContent = s.pauschal
+      ? ART[$('fArt').value].lang + ' – einheitlicher Satz'
+      : ART[$('fArt').value].lang + ' · ' + TAGKURZ[$('fTagart').value] + ' ' + fensterLabel($('fZeitfenster').value);
+    $('rateValue').textContent = EUR.format(neu);
+  }
+
+  function stufeAusDatumUndZeit(){
+    var datum = $('fDatum').value, zeit = $('fZeit').value;
+    var tagart = erkenneTagart(datum);
+    var fenster = erkenneFenster(zeit);
+    $('fTagart').value = tagart;       markSeg('segTag','data-tagart',tagart);
+    $('fZeitfenster').value = fenster; markSeg('segZeit','data-zeitfenster',fenster);
+    hinweisSetzen(true);
+    betragNachziehen();
+  }
+
+  function hinweisSetzen(automatisch){
+    var datum = $('fDatum').value;
+    var teile = [];
+    if(/^\d{4}-\d{2}-\d{2}$/.test(datum)){
+      var d = new Date(datum+'T00:00:00');
+      var fei = feiertag(datum);
+      teile.push(WOCHENTAG[d.getDay()]);
+      if(fei) teile.push('Feiertag: ' + fei);
+    }
+    if(!$('fZeit').value) teile.push('ohne Uhrzeit – Zeitfenster bitte prüfen');
+    var text = teile.join(' · ');
+    if(automatisch){
+      $('stufeHint').textContent = text ? 'Automatisch erkannt: ' + text : '';
+    } else {
+      $('stufeHint').textContent = 'Von Hand gewählt' + (text ? ' · ' + text : '');
+    }
+  }
+
+  function openEntry(id){
+    var e = id ? db.eintraege.find(function(x){ return x.id===id; }) : null;
+    $('entryTitle').textContent = e ? 'Einsatz bearbeiten' : 'Neuer Einsatz';
+    $('fId').value        = e ? e.id : '';
+    $('fDatum').value     = e ? e.datum : today();
+    $('fZeit').value      = e ? e.zeit : '';
+    $('fInitialen').value = e ? e.initialen : '';
+    $('fAlkohol').checked = e ? e.alkohol : false;
+    $('fDrogen').checked  = e ? e.drogen : false;
+    $('fBezahlt').checked = e ? e.bezahlt : false;
+    $('fBezahltAm').value = e ? (e.bezahltAm||'') : '';
+    $('fNotiz').value     = e ? e.notiz : '';
+    $('btnDelete').hidden = !e;
+
+    zeitLabelsSetzen();
+    var art = e ? e.art : 'blutentnahme';
+    $('fArt').value = art; markSeg('segArt','data-art',art);
+
+    if(e){
+      $('fTagart').value = e.tagart;           markSeg('segTag','data-tagart',e.tagart);
+      $('fZeitfenster').value = e.zeitfenster; markSeg('segZeit','data-zeitfenster',e.zeitfenster);
+      $('fBetrag').value = e.betrag;
+      // Nur nachziehen, wenn der Betrag dem hinterlegten Satz entspricht
+      var passend = satzFuer(e.art, e.tagart, e.zeitfenster);
+      autoBetrag = (e.betrag === passend) ? passend : null;
+      hinweisSetzen(false);
+      betragNachziehen();
+    } else {
+      autoBetrag = null;
+      $('fBetrag').value = '';
+      stufeAusDatumUndZeit();
+    }
+
+    $('paidDateWrap').hidden = !$('fBezahlt').checked;
+    open('sheetEntry');
+  }
+
+  $('segArt').addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-art]'); if(!b) return;
+    $('fArt').value = b.getAttribute('data-art');
+    markSeg('segArt','data-art',$('fArt').value);
+    betragNachziehen();
+  });
+  $('segTag').addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-tagart]'); if(!b) return;
+    $('fTagart').value = b.getAttribute('data-tagart');
+    markSeg('segTag','data-tagart',$('fTagart').value);
+    hinweisSetzen(false); betragNachziehen();
+  });
+  $('segZeit').addEventListener('click', function(ev){
+    var b = ev.target.closest('[data-zeitfenster]'); if(!b) return;
+    $('fZeitfenster').value = b.getAttribute('data-zeitfenster');
+    markSeg('segZeit','data-zeitfenster',$('fZeitfenster').value);
+    hinweisSetzen(false); betragNachziehen();
+  });
+  $('fDatum').addEventListener('change', stufeAusDatumUndZeit);
+  $('fZeit').addEventListener('change', stufeAusDatumUndZeit);
+
+  $('fBezahlt').addEventListener('change', function(){
+    $('paidDateWrap').hidden = !this.checked;
+    if(this.checked && !$('fBezahltAm').value) $('fBezahltAm').value = today();
+  });
+
+  $('entryForm').addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var id = $('fId').value;
+    var rec = {
+      id: id || uid(),
+      datum: $('fDatum').value,
+      zeit: $('fZeit').value,
+      art: $('fArt').value,
+      tagart: $('fTagart').value,
+      zeitfenster: $('fZeitfenster').value,
+      initialen: $('fInitialen').value.trim(),
+      alkohol: $('fAlkohol').checked,
+      drogen: $('fDrogen').checked,
+      betrag: num($('fBetrag').value, 0),
+      bezahlt: $('fBezahlt').checked,
+      bezahltAm: $('fBezahlt').checked ? ($('fBezahltAm').value || today()) : '',
+      notiz: $('fNotiz').value.trim()
+    };
+    if(id){
+      var i = db.eintraege.findIndex(function(x){ return x.id===id; });
+      if(i>-1) db.eintraege[i] = rec;
+    } else {
+      db.eintraege.push(rec);
+    }
+    save(); render(); closeAll();
+    toast(id ? 'Änderung gespeichert' : ART[rec.art].lang + ' erfasst');
+  });
+
+  $('btnDelete').addEventListener('click', function(){
+    var id = $('fId').value;
+    var i = db.eintraege.findIndex(function(x){ return x.id===id; });
+    if(i<0) return;
+    undoBuffer = { index:i, rec:db.eintraege[i] };
+    db.eintraege.splice(i,1);
+    save(); render(); closeAll();
+    toast('Eintrag gelöscht', 'Rückgängig', function(){
+      db.eintraege.splice(undoBuffer.index, 0, undoBuffer.rec);
+      save(); render();
+    });
+  });
+
+  /* ================= Listen-Interaktion ================= */
+  $('list').addEventListener('click', function(ev){
+    var pay = ev.target.closest('[data-pay]');
+    if(pay){
+      var e = db.eintraege.find(function(x){ return x.id===pay.getAttribute('data-pay'); });
+      if(e){
+        e.bezahlt = true; e.bezahltAm = today();
+        save(); render();
+        toast('Als bezahlt vermerkt', 'Rückgängig', function(){
+          e.bezahlt = false; e.bezahltAm = ''; save(); render();
+        });
+      }
+      return;
+    }
+    var edit = ev.target.closest('[data-edit]');
+    if(edit) openEntry(edit.getAttribute('data-edit'));
+  });
+
+  /* ================= Filter ================= */
+  Array.prototype.forEach.call(document.querySelectorAll('.chip'), function(c){
+    c.addEventListener('click', function(){
+      filter = c.getAttribute('data-filter');
+      Array.prototype.forEach.call(document.querySelectorAll('.chip'), function(x){
+        x.setAttribute('aria-pressed', String(x===c));
+      });
+      render();
+    });
+  });
+  $('yearSel').addEventListener('change', function(){ yearFilter = this.value; render(); });
+  $('search').addEventListener('input', function(){ query = this.value; render(); });
+
+  /* ================= Standardbeträge ================= */
+  function rasterHtml(prefix, satz){
+    var rows = FENSTER.map(function(f){
+      return '<tr><th class="rowh">'+fensterLabel(f)+'</th>'
+           + '<td><input type="number" step="0.01" min="0" inputmode="decimal" id="'+prefix+'_werktag_'+f+'" value="'+satz.werktag[f]+'"></td>'
+           + '<td><input type="number" step="0.01" min="0" inputmode="decimal" id="'+prefix+'_wochenende_'+f+'" value="'+satz.wochenende[f]+'"></td></tr>';
+    }).join('');
+    return '<table class="rates"><thead><tr><th></th><th>Mo – Fr</th><th>Wo / Feiertag</th></tr></thead><tbody>'+rows+'</tbody></table>';
+  }
+
+  function ratesSheetFuellen(){
+    var g = db.settings.grenzen;
+    $('gTag').value = g.tag; $('gAbend').value = g.abend; $('gNacht').value = g.nacht;
+
+    ['be','hp'].forEach(function(k){
+      var art = k==='be' ? 'blutentnahme' : 'haftpruefung';
+      var s = db.settings.saetze[art];
+      $(idFor(k,'Pauschal')).checked = s.pauschal;
+      $(idFor(k,'Flat')).value = s.flat;
+      $(idFor(k,'GridWrap')).innerHTML = rasterHtml(k, s);
+      pauschalUmschalten(k);
+    });
+  }
+  /* Element-Ids sind rBe… / rHp… */
+  function idFor(k, suffix){ return 'r' + k.charAt(0).toUpperCase() + k.slice(1) + suffix; }
+  function pauschalUmschalten(k){
+    var on = $(idFor(k,'Pauschal')).checked;
+    $(idFor(k,'FlatWrap')).hidden = !on;
+    $(idFor(k,'GridWrap')).hidden = on;
+  }
+  $('rBePauschal').addEventListener('change', function(){ pauschalUmschalten('be'); });
+  $('rHpPauschal').addEventListener('change', function(){ pauschalUmschalten('hp'); });
+
+  $('rSave').addEventListener('click', function(){
+    var g = { tag:$('gTag').value, abend:$('gAbend').value, nacht:$('gNacht').value };
+    if(!minuten(g.tag) && minuten(g.tag)!==0 || minuten(g.abend)===null || minuten(g.nacht)===null){
+      toast('Bitte alle drei Zeitgrenzen angeben.'); return;
+    }
+    if(!(minuten(g.tag) < minuten(g.abend) && minuten(g.abend) < minuten(g.nacht))){
+      toast('Die Zeitgrenzen müssen aufsteigend sein.'); return;
+    }
+
+    var neu = {}, fehler = false;
+    ['be','hp'].forEach(function(k){
+      var art = k==='be' ? 'blutentnahme' : 'haftpruefung';
+      var s = { pauschal: $(idFor(k,'Pauschal')).checked,
+                flat: num($(idFor(k,'Flat')).value, NaN),
+                werktag:{}, wochenende:{} };
+      if(s.pauschal && (!isFinite(s.flat) || s.flat < 0)) fehler = true;
+      if(!isFinite(s.flat) || s.flat < 0) s.flat = 0;
+      ['werktag','wochenende'].forEach(function(t){
+        FENSTER.forEach(function(f){
+          var v = num($(k+'_'+t+'_'+f).value, NaN);
+          if(!s.pauschal && (!isFinite(v) || v < 0)) fehler = true;
+          s[t][f] = isFinite(v) && v >= 0 ? v : 0;
+        });
+      });
+      neu[art] = s;
+    });
+    if(fehler){ toast('Bitte alle Beträge als Zahl ab 0 eingeben.'); return; }
+
+    db.settings.grenzen = g;
+    db.settings.saetze = neu;
+    db.settings.geprueft = true;
+    save(); render(); closeAll();
+    toast('Standardbeträge gespeichert');
+  });
+
+  /* ================= Menü ================= */
+  $('btnMenu').addEventListener('click', function(){ open('sheetMenu'); });
+  $('btnAdd').addEventListener('click', function(){ openEntry(null); });
+  function ratesOeffnen(){ closeAll(); ratesSheetFuellen(); open('sheetRates'); }
+  $('mRates').addEventListener('click', ratesOeffnen);
+  $('noticeGo').addEventListener('click', ratesOeffnen);
+
+  $('mBackup').addEventListener('click', function(){
+    closeAll(); $('jsonBox').value = ''; open('sheetBackup');
+  });
+
+  $('mYears').addEventListener('click', function(){
+    closeAll();
+    var years = {};
+    db.eintraege.forEach(function(e){
+      var y = e.datum.slice(0,4);
+      if(!years[y]) years[y] = { be:0, hp:0, ges:0, bez:0, off:0 };
+      var r = years[y];
+      if(e.art==='haftpruefung') r.hp++; else r.be++;
+      r.ges += e.betrag;
+      if(e.bezahlt) r.bez += e.betrag; else r.off += e.betrag;
+    });
+    var keys = Object.keys(years).sort().reverse();
+    var html;
+    if(!keys.length){
+      html = '<p style="color:var(--muted)">Noch keine Einträge.</p>';
+    } else {
+      var tot = { be:0, hp:0, ges:0, bez:0, off:0 };
+      var rows = keys.map(function(y){
+        var r = years[y];
+        tot.be+=r.be; tot.hp+=r.hp; tot.ges+=r.ges; tot.bez+=r.bez; tot.off+=r.off;
+        return '<tr><td>'+y+'</td><td>'+r.be+'</td><td>'+r.hp+'</td><td>'+NUM.format(r.ges)
+             + '</td><td>'+NUM.format(r.bez)+'</td><td class="'+(r.off>0?'open':'')+'">'+NUM.format(r.off)+'</td></tr>';
+      }).join('');
+      var totalRow = keys.length>1
+        ? '<tr class="total"><td>Gesamt</td><td>'+tot.be+'</td><td>'+tot.hp+'</td><td>'+NUM.format(tot.ges)
+          + '</td><td>'+NUM.format(tot.bez)+'</td><td class="'+(tot.off>0?'open':'')+'">'+NUM.format(tot.off)+'</td></tr>'
+        : '';
+      html = '<table class="years"><thead><tr><th>Jahr</th><th>BE</th><th>HP</th><th>Gesamt</th><th>Bezahlt</th><th>Offen</th></tr></thead>'
+           + '<tbody>'+rows+totalRow+'</tbody></table>';
+    }
+    $('yearsBody').innerHTML = html;
+    open('sheetYears');
+  });
+
+  $('mCopyOpen').addEventListener('click', function(){
+    var offen = db.eintraege.filter(function(e){ return !e.bezahlt; })
+                            .sort(function(a,b){ return a.datum.localeCompare(b.datum); });
+    closeAll();
+    if(!offen.length){ toast('Keine offenen Posten.'); return; }
+    var text = 'Offene Posten (Stand '+fmtDate(today())+'):\n\n'
+      + offen.map(function(e){
+          var scr = screeningText(e);
+          return fmtDate(e.datum) + (e.zeit ? ', '+e.zeit+' Uhr' : '')
+               + ' – ' + ART[e.art].lang
+               + (e.initialen ? ' – ' + e.initialen : '')
+               + (scr ? ' – ' + scr : '')
+               + ' – ' + EUR.format(e.betrag);
+        }).join('\n')
+      + '\n\nSumme: ' + EUR.format(sum(offen)) + ' (' + offen.length + (offen.length===1?' Einsatz':' Einsätze') + ')';
+    copy(text, 'Offene Posten kopiert');
+  });
+
+  /* ================= Sicherung ================= */
+  function backupName(){ return 'blutentnahmen-' + today() + '.json'; }
+  function backupText(){ return JSON.stringify(db, null, 2); }
+
+  function copy(text, msg){
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(function(){ toast(msg); }, fallback);
+    } else fallback();
+    function fallback(){
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position='fixed'; ta.style.opacity='0';
+      document.body.appendChild(ta); ta.select();
+      try{ document.execCommand('copy'); toast(msg); }
+      catch(e){ toast('Kopieren nicht möglich – bitte Text markieren.'); }
+      document.body.removeChild(ta);
+    }
+  }
+
+  $('bDownload').addEventListener('click', function(){
+    var blob = new Blob([backupText()], {type:'application/json'});
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url; a.download = backupName();
+    document.body.appendChild(a); a.click(); document.body.removeChild(a);
+    setTimeout(function(){ URL.revokeObjectURL(url); }, 4000);
+    toast('Sicherung erstellt');
+  });
+
+  if(navigator.canShare){
+    try{
+      var probe = new File(['{}'], 'x.json', {type:'application/json'});
+      if(navigator.canShare({files:[probe]})){
+        $('bShare').hidden = false;
+        $('bShare').addEventListener('click', function(){
+          var f = new File([backupText()], backupName(), {type:'application/json'});
+          navigator.share({files:[f], title:'Blutentnahmen-Sicherung'}).catch(function(){});
+        });
+      }
+    }catch(e){ /* Teilen nicht verfügbar */ }
+  }
+
+  $('bCopy').addEventListener('click', function(){ copy(backupText(), 'JSON in die Zwischenablage kopiert'); });
+
+  $('fileInput').addEventListener('change', function(){
+    var f = this.files && this.files[0];
+    if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){ $('jsonBox').value = String(r.result); toast('Datei geladen – jetzt Ersetzen oder Zusammenführen'); };
+    r.readAsText(f);
+  });
+
+  function parseInput(){
+    var raw = $('jsonBox').value.trim();
+    if(!raw){ toast('Bitte zuerst eine Sicherung einfügen oder laden.'); return null; }
+    try{
+      var obj = JSON.parse(raw);
+      if(!obj || !Array.isArray(obj.eintraege)) throw new Error('Format');
+      return normalize(obj);
+    }catch(e){ toast('Die Datei ist keine gültige Sicherung.'); return null; }
+  }
+
+  $('bReplace').addEventListener('click', function(){
+    var incoming = parseInput(); if(!incoming) return;
+    if(!confirm('Alle aktuellen Daten ('+db.eintraege.length+' Einträge) durch die Sicherung ('+incoming.eintraege.length+' Einträge) ersetzen?')) return;
+    db = incoming; save(); render(); closeAll();
+    toast(db.eintraege.length+' Einträge übernommen');
+  });
+
+  $('bMerge').addEventListener('click', function(){
+    var incoming = parseInput(); if(!incoming) return;
+    var known = {}, added = 0, updated = 0;
+    db.eintraege.forEach(function(e){ known[e.id] = e; });
+    incoming.eintraege.forEach(function(e){
+      var ex = known[e.id];
+      if(!ex){ db.eintraege.push(e); known[e.id] = e; added++; }
+      else if(!ex.bezahlt && e.bezahlt){ ex.bezahlt = true; ex.bezahltAm = e.bezahltAm; updated++; }
+    });
+    save(); render(); closeAll();
+    toast(added+' neu, '+updated+' aktualisiert');
+  });
+
+  /* ================= Start ================= */
+  load(); zeitLabelsSetzen(); render();
+
+  if('serviceWorker' in navigator && location.protocol.indexOf('http')===0){
+    navigator.serviceWorker.register('sw.js').catch(function(){ /* läuft auch ohne */ });
+  }
+})();
+</script>
+</body>
+</html>
