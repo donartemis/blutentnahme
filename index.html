@@ -465,13 +465,18 @@
 
     <h3>Zeitgrenzen</h3>
     <div class="two">
+      <div class="field"><label for="gFrueh">Früh beginnt</label><input type="time" id="gFrueh"></div>
       <div class="field"><label for="gTag">Tag beginnt</label><input type="time" id="gTag"></div>
-      <div class="field"><label for="gAbend">Abend beginnt</label><input type="time" id="gAbend"></div>
     </div>
-    <div class="field"><label for="gNacht">Nacht beginnt</label><input type="time" id="gNacht"></div>
+    <div class="two">
+      <div class="field"><label for="gAbend">Abend beginnt</label><input type="time" id="gAbend"></div>
+      <div class="field"><label for="gNacht">Nacht beginnt</label><input type="time" id="gNacht"></div>
+    </div>
     <div class="hint">
-      Feiertage werden für Bayern (Landkreis Dachau) automatisch erkannt, einschließlich
-      Mariä Himmelfahrt. Die Stufe lässt sich beim Erfassen jederzeit von Hand umstellen.
+      Drei Stufen: Tag (Tag bis Abend), Abend + Früh (Abend bis Nacht und Früh bis Tag,
+      derselbe Satz) und Nacht (Nacht bis Früh). Feiertage werden für Bayern (Landkreis
+      Dachau) automatisch erkannt, einschließlich Mariä Himmelfahrt. Die Stufe lässt sich
+      beim Erfassen jederzeit von Hand umstellen.
     </div>
 
     <div class="actions">
@@ -544,10 +549,10 @@
   function leerRaster(v){ return { werktag:{t1:v,t2:v,t3:v}, wochenende:{t1:v,t2:v,t3:v} }; }
 
   var db = {
-    version: 3,
+    version: 4,
     settings: {
       geprueft: false,
-      grenzen: { tag:'06:00', abend:'18:00', nacht:'22:00' },
+      grenzen: { frueh:'06:00', tag:'08:00', abend:'20:00', nacht:'22:00' },
       saetze: {
         blutentnahme: { pauschal:false, flat:30,
           werktag:{t1:30,t2:40,t3:50}, wochenende:{t1:40,t2:50,t3:60} },
@@ -560,6 +565,7 @@
 
   var filter = 'alle', yearFilter = 'alle', query = '';
   var undoBuffer = null, toastTimer = null, autoBetrag = null;
+  var umgestuft = 0;   // Einträge, die beim letzten Einlesen eine neue Stufe bekamen (Fassung < 4)
 
   /* ================= Speicher ================= */
   function load(){
@@ -567,7 +573,10 @@
       var raw = localStorage.getItem(KEY);
       if(raw){
         var parsed = JSON.parse(raw);
-        if(parsed && Array.isArray(parsed.eintraege)) db = normalize(parsed);
+        if(parsed && Array.isArray(parsed.eintraege)){
+          db = normalize(parsed);
+          if(num(parsed.version, 1) < 4) save();   // Umgewandelte Fassung gleich festschreiben
+        }
       }
     }catch(e){ console.warn('Konnte Daten nicht laden:', e); }
   }
@@ -578,15 +587,43 @@
   function num(v, d){ var n = parseFloat(v); return isFinite(n) ? n : d; }
   function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 
-  /* Liest v1, v2 und v3 ein. */
+  /* Liest v1 bis v4 ein. */
   function normalize(obj){
     var s = (obj.settings && typeof obj.settings === 'object') ? obj.settings : {};
     var g = (s.grenzen && typeof s.grenzen === 'object') ? s.grenzen : {};
-    var grenzen = {
-      tag:   /^\d{2}:\d{2}$/.test(g.tag)   ? g.tag   : '06:00',
-      abend: /^\d{2}:\d{2}$/.test(g.abend) ? g.abend : '18:00',
-      nacht: /^\d{2}:\d{2}$/.test(g.nacht) ? g.nacht : '22:00'
-    };
+    var alt = num(obj.version, 1) < 4;
+    function zeitOder(v, d){ return /^\d{2}:\d{2}$/.test(v) ? v : d; }
+
+    /* Bis Fassung 3 gab es drei Grenzen (tag, abend, nacht) und drei Fenster
+       tag–abend, abend–nacht, nacht–tag. Ab Fassung 4 kommt "frueh" hinzu: die
+       mittlere Stufe gilt abend–nacht UND frueh–tag. Der alte Tagesbeginn wird
+       zum Frühbeginn, der Tag beginnt neu um 08:00. */
+    var grenzen;
+    if(alt){
+      grenzen = {
+        frueh: zeitOder(g.tag, '06:00'), tag: '08:00',
+        abend: zeitOder(g.abend, '20:00'), nacht: zeitOder(g.nacht, '22:00')
+      };
+    } else {
+      grenzen = {
+        frueh: zeitOder(g.frueh, '06:00'), tag: zeitOder(g.tag, '08:00'),
+        abend: zeitOder(g.abend, '20:00'), nacht: zeitOder(g.nacht, '22:00')
+      };
+    }
+    if(!grenzenAufsteigend(grenzen)) grenzen = { frueh:'06:00', tag:'08:00', abend:'20:00', nacht:'22:00' };
+
+    /* Fenster nach den alten Regeln (Fassung ≤ 3), um automatisch erkannte Stufen
+       von handgewählten unterscheiden zu können. */
+    var altGrenzen = { tag: zeitOder(g.tag,'06:00'), abend: zeitOder(g.abend,'18:00'), nacht: zeitOder(g.nacht,'22:00') };
+    function altesFenster(zeit){
+      var m = minuten(zeit);
+      if(m===null) return 't1';
+      var a = minuten(altGrenzen.tag), b = minuten(altGrenzen.abend), c = minuten(altGrenzen.nacht);
+      if(m>=a && m<b) return 't1';
+      if(m>=b && m<c) return 't2';
+      return 't3';
+    }
+    umgestuft = 0;
 
     // Beträge: v3-Raster, sonst aus v2 (settings.betraege) bzw. v1 (standardBetrag) ableiten
     var alteB = (s.betraege && typeof s.betraege === 'object') ? s.betraege : {};
@@ -623,13 +660,20 @@
       }
       var datum = String(e.datum).slice(0,10);
       var zeit  = e.zeit || '';
+      var fenster = FENSTER.indexOf(e.zeitfenster)>-1 ? e.zeitfenster : erkenneFenster(zeit, grenzen);
+      if(alt && zeit && FENSTER.indexOf(e.zeitfenster)>-1 && e.zeitfenster === altesFenster(zeit)){
+        // Stufe war automatisch erkannt → nach den neuen Fenstern neu zuordnen.
+        // Der gespeicherte Betrag bleibt unverändert.
+        var neu = erkenneFenster(zeit, grenzen);
+        if(neu !== fenster){ fenster = neu; umgestuft++; }
+      }
       return {
         id: e.id || uid(),
         datum: datum,
         zeit: zeit,
         art: ART[e.art] ? e.art : 'blutentnahme',
         tagart: TAGART[e.tagart] ? e.tagart : erkenneTagart(datum),
-        zeitfenster: FENSTER.indexOf(e.zeitfenster)>-1 ? e.zeitfenster : erkenneFenster(zeit, grenzen),
+        zeitfenster: fenster,
         initialen: (e.initialen || '').slice(0,12),
         alkohol: !!e.alkohol,
         drogen: !!e.drogen,
@@ -640,7 +684,7 @@
       };
     });
 
-    return { version:3, settings:settings, eintraege:eintraege };
+    return { version:4, settings:settings, eintraege:eintraege };
   }
 
   /* ================= Datum, Zeit, Feiertage ================= */
@@ -713,21 +757,28 @@
     if(wt===0 || wt===6) return 'wochenende';
     return feiertag(iso) ? 'wochenende' : 'werktag';
   }
+  function grenzenAufsteigend(g){
+    var a = minuten(g.frueh), b = minuten(g.tag), c = minuten(g.abend), d = minuten(g.nacht);
+    return a!==null && b!==null && c!==null && d!==null && a < b && b < c && c < d;
+  }
+  /* t1 = Tag (tag–abend), t2 = Abend + Früh (abend–nacht und frueh–tag), t3 = Nacht (nacht–frueh) */
   function erkenneFenster(zeit, grenzen){
     var g = grenzen || db.settings.grenzen;
     var m = minuten(zeit);
     if(m===null) return 't1';
-    var a = minuten(g.tag), b = minuten(g.abend), c = minuten(g.nacht);
-    if(m>=a && m<b) return 't1';
-    if(m>=b && m<c) return 't2';
+    var a = minuten(g.frueh), b = minuten(g.tag), c = minuten(g.abend), d = minuten(g.nacht);
+    if(m>=b && m<c) return 't1';
+    if((m>=c && m<d) || (m>=a && m<b)) return 't2';
     return 't3';
   }
-  function fensterLabel(f){
+  /* Beide Teile der mittleren Stufe als Paar, z. B. ['20–22','6–8'] */
+  function fensterTeile(f){
     var g = db.settings.grenzen;
-    if(f==='t1') return kurzZeit(g.tag)+'–'+kurzZeit(g.abend);
-    if(f==='t2') return kurzZeit(g.abend)+'–'+kurzZeit(g.nacht);
-    return kurzZeit(g.nacht)+'–'+kurzZeit(g.tag);
+    if(f==='t1') return [kurzZeit(g.tag)+'–'+kurzZeit(g.abend)];
+    if(f==='t2') return [kurzZeit(g.abend)+'–'+kurzZeit(g.nacht), kurzZeit(g.frueh)+'–'+kurzZeit(g.tag)];
+    return [kurzZeit(g.nacht)+'–'+kurzZeit(g.frueh)];
   }
+  function fensterLabel(f){ return fensterTeile(f).join(' · '); }
   function stufeLabel(e){ return TAGKURZ[e.tagart] + ' ' + fensterLabel(e.zeitfenster); }
   function satzFuer(art, tagart, fenster){
     var s = db.settings.saetze[art];
@@ -882,7 +933,8 @@
 
   function zeitLabelsSetzen(){
     Array.prototype.forEach.call($('segZeit').querySelectorAll('button'), function(b){
-      b.textContent = fensterLabel(b.getAttribute('data-zeitfenster'));
+      var teile = fensterTeile(b.getAttribute('data-zeitfenster'));
+      b.innerHTML = esc(teile[0]) + (teile.length>1 ? '<small>und '+esc(teile[1])+'</small>' : '');
     });
   }
 
@@ -1078,7 +1130,8 @@
 
   function ratesSheetFuellen(){
     var g = db.settings.grenzen;
-    $('gTag').value = g.tag; $('gAbend').value = g.abend; $('gNacht').value = g.nacht;
+    $('gFrueh').value = g.frueh; $('gTag').value = g.tag;
+    $('gAbend').value = g.abend; $('gNacht').value = g.nacht;
 
     ['be','hp'].forEach(function(k){
       var art = k==='be' ? 'blutentnahme' : 'haftpruefung';
@@ -1100,12 +1153,12 @@
   $('rHpPauschal').addEventListener('change', function(){ pauschalUmschalten('hp'); });
 
   $('rSave').addEventListener('click', function(){
-    var g = { tag:$('gTag').value, abend:$('gAbend').value, nacht:$('gNacht').value };
-    if(!minuten(g.tag) && minuten(g.tag)!==0 || minuten(g.abend)===null || minuten(g.nacht)===null){
-      toast('Bitte alle drei Zeitgrenzen angeben.'); return;
+    var g = { frueh:$('gFrueh').value, tag:$('gTag').value, abend:$('gAbend').value, nacht:$('gNacht').value };
+    if(minuten(g.frueh)===null || minuten(g.tag)===null || minuten(g.abend)===null || minuten(g.nacht)===null){
+      toast('Bitte alle vier Zeitgrenzen angeben.'); return;
     }
-    if(!(minuten(g.tag) < minuten(g.abend) && minuten(g.abend) < minuten(g.nacht))){
-      toast('Die Zeitgrenzen müssen aufsteigend sein.'); return;
+    if(!grenzenAufsteigend(g)){
+      toast('Die Zeitgrenzen müssen aufsteigend sein: Früh, Tag, Abend, Nacht.'); return;
     }
 
     var neu = {}, fehler = false;
@@ -1262,7 +1315,7 @@
     var incoming = parseInput(); if(!incoming) return;
     if(!confirm('Alle aktuellen Daten ('+db.eintraege.length+' Einträge) durch die Sicherung ('+incoming.eintraege.length+' Einträge) ersetzen?')) return;
     db = incoming; save(); render(); closeAll();
-    toast(db.eintraege.length+' Einträge übernommen');
+    toast(db.eintraege.length+' Einträge übernommen' + umstufungsHinweis());
   });
 
   $('bMerge').addEventListener('click', function(){
@@ -1275,8 +1328,15 @@
       else if(!ex.bezahlt && e.bezahlt){ ex.bezahlt = true; ex.bezahltAm = e.bezahltAm; updated++; }
     });
     save(); render(); closeAll();
-    toast(added+' neu, '+updated+' aktualisiert');
+    toast(added+' neu, '+updated+' aktualisiert' + umstufungsHinweis());
   });
+
+  /* Beim Einlesen alter Sicherungen (Fassung < 4): Einträge zwischen Früh und Tag
+     wechseln von der Tagstufe in die Stufe Abend + Früh. */
+  function umstufungsHinweis(){
+    if(!umgestuft) return '';
+    return ' · ' + umgestuft + (umgestuft===1 ? ' Eintrag' : ' Einträge') + ' neu eingestuft, Beträge unverändert';
+  }
 
   /* ================= Start ================= */
   load(); zeitLabelsSetzen(); render();
